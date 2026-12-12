@@ -1,0 +1,1901 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <title>Flux Merge — One-Thumb Cascade Drop-Merge &amp; Daily 60-Drop Sprint</title>
+  <meta name="description" content="Tap or glide to drop numbered orbs across 5 columns, trigger T-junction Super Merges and chain cascades, draft roguelite relics, and compete in the seeded Daily 60-Drop Sprint.">
+  <link rel="canonical" href="https://apps.takefox.com/fluxmerge">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#030712">
+  <style>
+    :root {
+      --bg: #030712;
+      --panel: #0b1222;
+      --border: #1e293b;
+      --ink: #f8fafc;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --violet: #a78bfa;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --emerald: #34d399;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; min-height: 100%;
+      background: var(--bg); color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      overscroll-behavior: none;
+    }
+    body {
+      display: flex; flex-direction: column; align-items: center;
+      padding: max(8px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom));
+    }
+    .topbar {
+      width: 100%; max-width: 468px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 6px;
+    }
+    .back {
+      color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 700;
+      padding: 6px 10px; border-radius: 10px; background: rgba(15,23,42,.85); border: 1px solid var(--border);
+    }
+    .back:hover { color: #fff; border-color: #334155; }
+    .mode-pills {
+      display: flex; background: #0f172a; border: 1px solid var(--border); border-radius: 999px; padding: 3px; gap: 2px;
+    }
+    .pill-btn {
+      border: none; background: transparent; color: var(--muted); font-size: 12px; font-weight: 800;
+      padding: 5px 11px; border-radius: 999px; cursor: pointer; transition: .15s;
+    }
+    .pill-btn.active {
+      background: linear-gradient(135deg, #38bdf8, #8b5cf6); color: #fff;
+      box-shadow: 0 2px 10px rgba(56,189,248,.35);
+    }
+    .icon-row { display: flex; gap: 6px; }
+    .icon-btn {
+      width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--border);
+      background: #0f172a; color: var(--ink); font-size: 15px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .icon-btn:active { transform: scale(.94); }
+
+    .hud {
+      width: 100%; max-width: 468px;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+      margin-bottom: 6px;
+    }
+    .stat {
+      background: rgba(15,23,42,.85); border: 1px solid var(--border); border-radius: 12px;
+      padding: 5px 8px; text-align: center;
+    }
+    .stat .lbl { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    .stat .val { font-size: 15px; font-weight: 900; margin-top: 1px; font-variant-numeric: tabular-nums; }
+    .val.cyan { color: var(--cyan); }
+    .val.amber { color: var(--amber); }
+    .val.violet { color: var(--violet); }
+    .val.rose { color: var(--rose); }
+
+    .stage-wrap {
+      position: relative; width: 100%; max-width: 460px;
+      aspect-ratio: 460 / 680; max-height: calc(100dvh - 155px);
+      display: flex; justify-content: center; align-items: center;
+    }
+    canvas {
+      width: 100%; height: 100%; display: block;
+      background: radial-gradient(circle at 50% 14%, #0f172a 0%, #050a18 65%, #020617 100%);
+      border: 1.5px solid #1e293b; border-radius: 18px;
+      box-shadow: 0 18px 44px -16px rgba(0,0,0,.85), inset 0 0 36px rgba(56,189,248,.05);
+      touch-action: none; cursor: pointer;
+    }
+
+    .perks-bar {
+      width: 100%; max-width: 468px; min-height: 22px;
+      display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; align-items: center;
+      margin-top: 6px; font-size: 11px; color: var(--muted);
+    }
+    .perk-chip {
+      background: rgba(139,92,246,.16); border: 1px solid rgba(167,139,250,.38); color: #ddd6fe;
+      padding: 2px 8px; border-radius: 999px; font-weight: 700;
+    }
+
+    .promo {
+      width: 100%; max-width: 468px; margin-top: 8px;
+      font-size: 11.5px; color: #64748b; text-align: center; line-height: 1.45;
+    }
+    .promo a { color: #38bdf8; text-decoration: none; font-weight: 700; }
+    .promo a:hover { text-decoration: underline; }
+
+    .overlay {
+      position: absolute; inset: 0; z-index: 10;
+      background: rgba(2,6,23,.84); backdrop-filter: blur(8px);
+      border-radius: 18px; padding: 18px;
+      display: none; flex-direction: column; justify-content: center; align-items: center; text-align: center;
+    }
+    .overlay.show { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 390px;
+      background: #0b1222; border: 1.5px solid #26354d; border-radius: 18px;
+      padding: 18px 16px; box-shadow: 0 24px 48px rgba(0,0,0,.7);
+    }
+    .modal-badge {
+      display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .06em;
+      padding: 4px 10px; border-radius: 999px; background: rgba(56,189,248,.14); color: #38bdf8;
+      margin-bottom: 8px; text-transform: uppercase;
+    }
+    .modal-title { margin: 0 0 6px; font-size: 22px; font-weight: 900; letter-spacing: -.02em; }
+    .modal-sub { margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+    .perk-list { display: flex; flex-direction: column; gap: 9px; text-align: left; }
+    .perk-opt {
+      width: 100%; border: 1.5px solid #26354d; background: #111c33; color: #fff;
+      border-radius: 14px; padding: 11px 13px; cursor: pointer; text-align: left;
+      transition: .14s; display: flex; align-items: center; gap: 11px;
+    }
+    .perk-opt:hover, .perk-opt:active { border-color: #38bdf8; background: #162442; transform: translateY(-1px); }
+    .perk-ico {
+      width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; font-size: 19px;
+      background: rgba(56,189,248,.14);
+    }
+    .perk-name { font-size: 14px; font-weight: 800; }
+    .perk-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .score-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0;
+    }
+    .sg-box {
+      background: #111c33; border: 1px solid #1e293b; border-radius: 12px; padding: 8px 6px;
+    }
+    .sg-box .k { font-size: 10px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+    .sg-box .v { font-size: 16px; font-weight: 900; margin-top: 2px; }
+    .emoji-card {
+      background: #060b16; border: 1px solid #1e293b; border-radius: 12px;
+      padding: 10px 12px; margin: 10px 0 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px; line-height: 1.5; color: #e2e8f0; white-space: pre-wrap;
+    }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-primary, .btn-secondary {
+      flex: 1; min-width: 130px; border: none; border-radius: 12px; padding: 12px 14px;
+      font-size: 14px; font-weight: 800; cursor: pointer; transition: .15s;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #38bdf8, #8b5cf6); color: #fff;
+      box-shadow: 0 8px 20px -6px rgba(56,189,248,.55);
+    }
+    .btn-secondary { background: #1e293b; color: #e2e8f0; }
+    .btn-primary:active, .btn-secondary:active { transform: scale(.97); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="back" href="https://apps.takefox.com" target="_blank" rel="noopener">← FocusPlay</a>
+    <div class="mode-pills" role="tablist" aria-label="Game Mode">
+      <button class="pill-btn active" id="btnDaily" type="button">📅 Daily 60</button>
+      <button class="pill-btn" id="btnEndless" type="button">∞ Endless</button>
+    </div>
+    <div class="icon-row">
+      <button class="icon-btn" id="btnMute" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound">🔊</button>
+      <button class="icon-btn" id="btnRestart" type="button" title="Restart (R)" aria-label="Restart">↻</button>
+    </div>
+  </header>
+
+  <section class="hud" aria-label="Game Stats">
+    <div class="stat"><div class="lbl">Score</div><div class="val cyan" id="hudScore">0</div></div>
+    <div class="stat"><div class="lbl" id="hudModeLbl">Drops</div><div class="val amber" id="hudModeVal">60</div></div>
+    <div class="stat"><div class="lbl">Peak</div><div class="val violet" id="hudPeak">2</div></div>
+    <div class="stat"><div class="lbl" id="hudRightLbl">Streak</div><div class="val rose" id="hudRightVal">🔥 0</div></div>
+  </section>
+
+  <main class="stage-wrap">
+    <canvas id="c" width="460" height="680"></canvas>
+
+    <div class="overlay" id="relicOverlay" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-badge" id="relicBadge">⚡ Milestone · Choose 1 Relic</div>
+        <h2 class="modal-title">Forge Your Synergy</h2>
+        <p class="modal-sub">Active for the rest of this run.</p>
+        <div class="perk-list" id="relicList"></div>
+      </div>
+    </div>
+
+    <div class="overlay" id="overOverlay" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-badge" id="overBadge">Daily Sprint Complete</div>
+        <h2 class="modal-title" id="overTitle">🔮 Rank S</h2>
+        <p class="modal-sub" id="overSub">Explosive cascade control!</p>
+        <div class="score-grid">
+          <div class="sg-box"><div class="k">Score</div><div class="v cyan" id="overScore">0</div></div>
+          <div class="sg-box"><div class="k">Peak Orb</div><div class="v amber" id="overPeak">2</div></div>
+          <div class="sg-box"><div class="k">Max Chain</div><div class="v violet" id="overChain">1×</div></div>
+        </div>
+        <div class="emoji-card" id="sharePreview"></div>
+        <div class="btn-row">
+          <button class="btn-primary" id="btnCopy" type="button">📋 Copy Score Card</button>
+          <button class="btn-secondary" id="btnPlayAgain" type="button">↻ Play Again</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="perks-bar" id="perksBar">Tap or slide to drop · Drag up to HOLD · Keys 1-5 / H / R</div>
+
+  <footer class="promo">
+    Play official PWA + Daily Streak at <a href="https://apps.takefox.com/fluxmerge" target="_blank" rel="noopener">apps.takefox.com/fluxmerge</a> · More 2-min breaks: <a href="https://apps.takefox.com/sparkricochet" target="_blank" rel="noopener">Spark Ricochet</a> · <a href="https://apps.takefox.com/orbitsling" target="_blank" rel="noopener">Orbit Sling</a> · <a href="https://apps.takefox.com/echoloop" target="_blank" rel="noopener">Echo Loop</a> · <a href="https://tools.takefox.com" target="_blank" rel="noopener">TakeFox Tools</a>
+  </footer>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // --- Canvas & Grid Constants (GDD 460x680 Portrait Spec) ---
+    const W = 460;
+    const H = 680;
+    const COLS = 5;
+    const ROWS = 7;
+    const PAD_X = 20;
+    const CELL_W = 80;
+    const CELL_H = 74;
+    const GAP = 5; // 20 + 5*80 + 4*5 + 20 = 460
+    const RAIL_Y = 16;
+    const RAIL_H = 82;
+    const GRID_Y = 114; // 114 + 7*74 + 6*5 = 662
+    const DAILY_LIMIT = 60;
+    const DAILY_MILESTONES = [15, 30, 45];
+    const ENDLESS_MILESTONES = [1000, 3500, 9000, 20000, 45000, 90000, 180000];
+    const PENTATONIC = [349.23, 392.00, 440.00, 523.25, 587.33, 698.46, 783.99, 880.00, 1046.50, 1174.66, 1396.91];
+
+    const ORB_PALETTE = {
+      2:    { bg: '#0284c7', hi: '#7dd3fc', glow: 'rgba(56,189,248,.42)',  txt: '#f8fafc', emoji: '🟦' },
+      4:    { bg: '#059669', hi: '#6ee7b7', glow: 'rgba(52,211,153,.42)',  txt: '#f8fafc', emoji: '🟩' },
+      8:    { bg: '#d97706', hi: '#fde047', glow: 'rgba(251,191,36,.45)',  txt: '#fffbeb', emoji: '🟨' },
+      16:   { bg: '#ea580c', hi: '#fdba74', glow: 'rgba(251,146,60,.45)',  txt: '#fff7ed', emoji: '🟧' },
+      32:   { bg: '#e11d48', hi: '#fda4af', glow: 'rgba(244,63,94,.48)',   txt: '#fff1f2', emoji: '🟥' },
+      64:   { bg: '#7c3aed', hi: '#c4b5fd', glow: 'rgba(167,139,250,.50)', txt: '#f5f3ff', emoji: '🟪' },
+      128:  { bg: '#4f46e5', hi: '#a5b4fc', glow: 'rgba(99,102,241,.52)',  txt: '#eef2ff', emoji: '🔮' },
+      256:  { bg: '#ca8a04', hi: '#fef08a', glow: 'rgba(234,179,8,.58)',   txt: '#fefce8', emoji: '⭐' },
+      512:  { bg: '#be185d', hi: '#f9a8d4', glow: 'rgba(236,72,153,.62)',  txt: '#fdf2f8', emoji: '🔥' },
+      1024: { bg: '#0d9488', hi: '#99f6e4', glow: 'rgba(45,212,191,.68)',  txt: '#ffffff', emoji: '⚡' },
+      2048: { bg: '#eab308', hi: '#ffffff', glow: 'rgba(253,224,71,.78)',  txt: '#0f172a', emoji: '👑' },
+      4096: { bg: '#f8fafc', hi: '#ffffff', glow: 'rgba(248,250,252,.88)', txt: '#0f172a', emoji: '💎' },
+    };
+
+    const RELICS = [
+      { id: 'prism_pulse',    ico: '★',  name: 'Prism Pulse',       desc: 'Every 7 drops, next orb is a Wild Prism (merges with any orb).' },
+      { id: 't_mastery',      ico: '💠', name: 'T-Junction Mastery', desc: 'Simultaneous 3+ orb Super Merges award 3× score instead of 1.5×.' },
+      { id: 'chain_reactor',  ico: '⛓️', name: 'Chain Reactor',      desc: 'Each cascade step adds +1.0× multiplier instead of +0.5×.' },
+      { id: 'column_purge',   ico: '⚡', name: 'Column Purge',       desc: 'Clearing a full column grants +500×chain & refreshes Hold.' },
+      { id: 'gravity_magnet', ico: '🧲', name: 'Gravity Magnet',     desc: '64+ orbs pull matching 64+ neighbors across empty gaps.' },
+      { id: 'swap_overclock', ico: '🔄', name: 'Swap Overclock',     desc: 'Unlock unlimited free HOLD swaps (no cooldown).' },
+      { id: 'emergency_purge',ico: '🛡️', name: 'Emergency Purge',    desc: 'Once per run, vaporizes all 2/4/8 orbs when the board fills.' },
+    ];
+
+    const KEYS = {
+      hi: 'focusplay_fluxmerge_hi',
+      streak: 'focusplay_fluxmerge_streak',
+      dailyPrefix: 'focusplay_fluxmerge_daily_',
+    };
+
+    // --- DOM Refs ---
+    const cv = document.getElementById('c');
+    const ctx = cv.getContext('2d');
+    const btnDaily = document.getElementById('btnDaily');
+    const btnEndless = document.getElementById('btnEndless');
+    const btnMute = document.getElementById('btnMute');
+    const btnRestart = document.getElementById('btnRestart');
+    const hudScore = document.getElementById('hudScore');
+    const hudModeLbl = document.getElementById('hudModeLbl');
+    const hudModeVal = document.getElementById('hudModeVal');
+    const hudPeak = document.getElementById('hudPeak');
+    const hudRightLbl = document.getElementById('hudRightLbl');
+    const hudRightVal = document.getElementById('hudRightVal');
+    const perksBar = document.getElementById('perksBar');
+    const relicOverlay = document.getElementById('relicOverlay');
+    const relicBadge = document.getElementById('relicBadge');
+    const relicList = document.getElementById('relicList');
+    const overOverlay = document.getElementById('overOverlay');
+    const overBadge = document.getElementById('overBadge');
+    const overTitle = document.getElementById('overTitle');
+    const overSub = document.getElementById('overSub');
+    const overScore = document.getElementById('overScore');
+    const overPeak = document.getElementById('overPeak');
+    const overChain = document.getElementById('overChain');
+    const sharePreview = document.getElementById('sharePreview');
+    const btnCopy = document.getElementById('btnCopy');
+    const btnPlayAgain = document.getElementById('btnPlayAgain');
+
+    // --- DPR Crisp Scaling ---
+    let dpr = 1;
+    function resizeCanvas() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      cv.width = Math.round(W * dpr);
+      cv.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    // --- Deterministic Seeded PRNG (UTC Date) ---
+    function utcDateStr() {
+      return new Date().toISOString().slice(0, 10);
+    }
+    function hashStr(str) {
+      let h = 2166136261 >>> 0;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return h >>> 0;
+    }
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // --- Audio + Haptics ---
+    let audioCtx = null;
+    let muted = false;
+    function unlockAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+    function haptic(pat) {
+      if (navigator.vibrate) {
+        try { navigator.vibrate(pat); } catch {}
+      }
+    }
+    function playThud() {
+      if (muted || !audioCtx) return;
+      try {
+        const t = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(150, t);
+        osc.frequency.exponentialRampToValueAtTime(65, t + 0.055);
+        g.gain.setValueAtTime(0.14, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(t); osc.stop(t + 0.065);
+      } catch {}
+    }
+    function playErrorTap() {
+      if (muted || !audioCtx) return;
+      try {
+        const t = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(135, t);
+        osc.frequency.linearRampToValueAtTime(95, t + 0.09);
+        g.gain.setValueAtTime(0.09, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(t); osc.stop(t + 0.11);
+      } catch {}
+    }
+    function playMergeChord(step, isSuper) {
+      if (muted || !audioCtx) return;
+      try {
+        const t = audioCtx.currentTime;
+        const freq = PENTATONIC[Math.min(Math.max(0, step - 1), PENTATONIC.length - 1)];
+        const o1 = audioCtx.createOscillator();
+        const o2 = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o1.type = 'triangle';
+        o2.type = 'sine';
+        o1.frequency.setValueAtTime(freq, t);
+        o2.frequency.setValueAtTime(isSuper ? freq * 1.5 : freq * 2, t);
+        const vol = isSuper ? 0.14 : 0.095;
+        g.gain.setValueAtTime(vol, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + (isSuper ? 0.19 : 0.11));
+        o1.connect(g); o2.connect(g); g.connect(audioCtx.destination);
+        o1.start(t); o2.start(t);
+        o1.stop(t + 0.2); o2.stop(t + 0.2);
+      } catch {}
+    }
+    function playNoiseBurst() {
+      if (muted || !audioCtx) return;
+      try {
+        const t = audioCtx.currentTime;
+        const len = Math.floor(audioCtx.sampleRate * 0.11);
+        const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        const hp = audioCtx.createBiquadFilter();
+        hp.type = 'bandpass';
+        hp.frequency.setValueAtTime(1400, t);
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.16, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+        src.connect(hp); hp.connect(g); g.connect(audioCtx.destination);
+        src.start(t);
+      } catch {}
+    }
+
+    // --- Persistence Helpers ---
+    function loadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+    function saveJSON(key, val) {
+      try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+    }
+
+    // --- Geometry Helpers ---
+    function cellX(col) { return PAD_X + col * (CELL_W + GAP); }
+    function cellY(row) { return GRID_Y + row * (CELL_H + GAP); }
+    function cellCenter(col, row) {
+      return { x: cellX(col) + CELL_W / 2, y: cellY(row) + CELL_H / 2 };
+    }
+    function paletteFor(val) {
+      if (ORB_PALETTE[val]) return ORB_PALETTE[val];
+      return ORB_PALETTE[4096];
+    }
+
+    // --- Game State ---
+    let mode = 'daily';
+    let rng = Math.random;
+    let grid = [];
+    let score = 0;
+    let dropsUsed = 0;
+    let peakOrb = 2;
+    let maxChain = 1;
+    let activeOrb = null;
+    let nextQueue = [];
+    let heldOrb = null;
+    let holdCooldown = 0;
+    let activeRelics = new Set();
+    let emergencyUsed = false;
+    let nextMilestoneIdx = 0;
+    let pendingSurge = false;
+    let surgeCol = -1;
+    let lastDropCol = 2;
+    let lastTouchedCell = null;
+    let state = 'PLAY'; // PLAY | RESOLVING | DRAFT | OVER
+    let cascadeTimer = 0;
+    let chainStep = 0;
+    let hoverCol = 2;
+    let pointerActive = false;
+    let pointerInHold = false;
+    let colShake = [0, 0, 0, 0, 0];
+    let colWarning = ['', '', '', '', ''];
+    let colWarningTimer = [0, 0, 0, 0, 0];
+    let screenShake = 0;
+    let particles = [];
+    let popups = [];
+    let shockwaves = [];
+    let animTime = 0;
+    let hadNonEmptyCols = [false, false, false, false, false];
+    let dailyBest = null;
+
+    const HOLD_RECT = { x: 20, y: RAIL_Y + 4, w: 112, h: RAIL_H - 8 };
+
+    function makeOrb(kind, val = 2) {
+      return {
+        kind, // 'orb' | 'prism' | 'bomb' | 'ice'
+        val,
+        drawX: 0,
+        drawY: 0,
+        scaleX: 1,
+        scaleY: 1,
+        scale: 1,
+        flash: 0,
+        hasPos: false,
+      };
+    }
+
+    function rollSpawnOrb(dropNumber) {
+      // Prism Pulse Relic: every 7th drop is a Wild Prism
+      if (activeRelics.has('prism_pulse') && dropNumber > 0 && dropNumber % 7 === 0) {
+        return makeOrb('prism', 0);
+      }
+      const r = rng();
+      if (mode === 'daily') {
+        // Seeded Daily 60-drop sequence: lively mix + occasional specials
+        if (dropNumber > 4 && dropNumber % 19 === 0) return makeOrb('prism', 0);
+        if (dropNumber > 6 && dropNumber % 23 === 0) return makeOrb('bomb', 0);
+        if (r < 0.42) return makeOrb('orb', 2);
+        if (r < 0.72) return makeOrb('orb', 4);
+        if (r < 0.89) return makeOrb('orb', 8);
+        if (r < 0.97) return makeOrb('orb', 16);
+        return makeOrb('orb', 32);
+      }
+      // Endless Surge scales spawn tier cleanly with Peak Orb
+      if (r < 0.045 && dropNumber > 3) return makeOrb('prism', 0);
+      if (r < 0.08 && dropNumber > 5) return makeOrb('bomb', 0);
+      const minTier = peakOrb >= 1024 ? 8 : peakOrb >= 256 ? 4 : 2;
+      const p = rng();
+      let mult = 1;
+      if (p < 0.42) mult = 1;
+      else if (p < 0.72) mult = 2;
+      else if (p < 0.90) mult = 4;
+      else if (p < 0.98) mult = 8;
+      else mult = 16;
+      return makeOrb('orb', Math.min(64, minTier * mult));
+    }
+
+    function createEmptyGrid() {
+      const g = [];
+      for (let c = 0; c < COLS; c++) {
+        g.push(new Array(ROWS).fill(null));
+      }
+      return g;
+    }
+
+    function seedInitialBoard() {
+      if (mode === 'daily') {
+        // Pre-seed 3 Cracked Ice tiles + 4 low starter orbs deterministically
+        const cols = [0, 1, 2, 3, 4];
+        for (let i = cols.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          [cols[i], cols[j]] = [cols[j], cols[i]];
+        }
+        const starterVals = [2, 4, 2, 8];
+        for (let i = 0; i < 3; i++) {
+          const c = cols[i];
+          const ice = makeOrb('ice', 0);
+          placeOrbAt(ice, c, ROWS - 1);
+        }
+        for (let i = 0; i < 4; i++) {
+          const c = (cols[i] + 1) % COLS;
+          const r = lowestEmptyRow(c);
+          if (r >= 0) placeOrbAt(makeOrb('orb', starterVals[i]), c, r);
+        }
+      }
+    }
+
+    function placeOrbAt(orb, col, row) {
+      grid[col][row] = orb;
+      const pos = cellCenter(col, row);
+      orb.drawX = pos.x;
+      orb.drawY = pos.y;
+      orb.hasPos = true;
+    }
+
+    function lowestEmptyRow(col) {
+      for (let r = ROWS - 1; r >= 0; r--) {
+        if (!grid[col][r]) return r;
+      }
+      return -1;
+    }
+
+    function isBoardFull() {
+      for (let c = 0; c < COLS; c++) {
+        if (!grid[c][0]) return false;
+      }
+      return true;
+    }
+
+    function rankForScore(s) {
+      if (s >= 65000) return { grade: 'S+', label: 'Cosmic Architect' };
+      if (s >= 35000) return { grade: 'S',  label: 'Cascade Virtuoso' };
+      if (s >= 18000) return { grade: 'A',  label: 'Chain Tactician' };
+      if (s >= 8000)  return { grade: 'B',  label: 'Flux Runner' };
+      if (s >= 3000)  return { grade: 'C',  label: 'Spark Apprentice' };
+      return { grade: 'D', label: 'Warming Up' };
+    }
+
+    function startRun(newMode) {
+      mode = newMode || mode;
+      btnDaily.classList.toggle('active', mode === 'daily');
+      btnEndless.classList.toggle('active', mode === 'endless');
+
+      const today = utcDateStr();
+      rng = mode === 'daily' ? mulberry32(hashStr('fluxmerge_' + today)) : Math.random;
+
+      grid = createEmptyGrid();
+      score = 0;
+      dropsUsed = 0;
+      peakOrb = 2;
+      maxChain = 1;
+      heldOrb = null;
+      holdCooldown = 0;
+      activeRelics = new Set();
+      emergencyUsed = false;
+      nextMilestoneIdx = 0;
+      pendingSurge = false;
+      surgeCol = -1;
+      lastDropCol = 2;
+      lastTouchedCell = null;
+      state = 'PLAY';
+      cascadeTimer = 0;
+      chainStep = 0;
+      hoverCol = 2;
+      colShake = [0, 0, 0, 0, 0];
+      colWarning = ['', '', '', '', ''];
+      colWarningTimer = [0, 0, 0, 0, 0];
+      screenShake = 0;
+      particles = [];
+      popups = [];
+      shockwaves = [];
+      hadNonEmptyCols = [false, false, false, false, false];
+      dailyBest = loadJSON(KEYS.dailyPrefix + today, null);
+
+      seedInitialBoard();
+      // Prime 3 orbs: active + next + after
+      activeOrb = rollSpawnOrb(1);
+      nextQueue = [rollSpawnOrb(2), rollSpawnOrb(3)];
+
+      relicOverlay.classList.remove('show');
+      overOverlay.classList.remove('show');
+      btnCopy.textContent = '📋 Copy Score Card';
+      updateHUD();
+      updateRelicsBar();
+    }
+
+    function updateHUD() {
+      hudScore.textContent = score.toLocaleString();
+      hudPeak.textContent = peakOrb;
+      if (mode === 'daily') {
+        const left = Math.max(0, DAILY_LIMIT - dropsUsed);
+        hudModeLbl.textContent = 'Drops';
+        hudModeVal.textContent = left;
+        const st = loadJSON(KEYS.streak, { count: 0, lastDate: '' });
+        hudRightLbl.textContent = 'Streak';
+        hudRightVal.textContent = '🔥 ' + (st.count || 0);
+      } else {
+        const hi = loadJSON(KEYS.hi, { score: 0, peakOrb: 2, maxChain: 1 });
+        hudModeLbl.textContent = 'Best';
+        hudModeVal.textContent = Math.max(score, hi.score || 0).toLocaleString();
+        hudRightLbl.textContent = 'Chain';
+        hudRightVal.textContent = maxChain + '×';
+      }
+    }
+
+    function updateRelicsBar() {
+      if (activeRelics.size === 0) {
+        perksBar.textContent = 'Tap or slide to drop · Drag up to HOLD · Keys 1-5 / H / R';
+        return;
+      }
+      perksBar.innerHTML = '';
+      for (const id of activeRelics) {
+        const rel = RELICS.find(r => r.id === id);
+        if (!rel) continue;
+        const chip = document.createElement('span');
+        chip.className = 'perk-chip';
+        chip.textContent = `${rel.ico} ${rel.name}`;
+        chip.title = rel.desc;
+        perksBar.appendChild(chip);
+      }
+    }
+
+    // --- Particle & Popup Juice ---
+    function spawnBurst(x, y, color, count = 12, speed = 4.2) {
+      for (let i = 0; i < count; i++) {
+        const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const v = speed * (0.45 + Math.random() * 0.75);
+        particles.push({
+          x, y,
+          vx: Math.cos(a) * v,
+          vy: Math.sin(a) * v - 0.8,
+          r: 2.2 + Math.random() * 2.8,
+          life: 1,
+          decay: 0.024 + Math.random() * 0.02,
+          color,
+        });
+      }
+    }
+    function spawnPopup(x, y, text, color = '#fbbf24', big = false) {
+      popups.push({ x, y, text, color, life: 1, big });
+    }
+    function spawnShockwave(x, y, color = '#38bdf8', maxR = 95) {
+      shockwaves.push({ x, y, r: 12, maxR, color, life: 1 });
+    }
+
+    // --- Hold / Swap Logic ---
+    function canSwapHold() {
+      return activeRelics.has('swap_overclock') || holdCooldown <= 0;
+    }
+    function swapHold() {
+      if (state !== 'PLAY' || !activeOrb) return;
+      unlockAudio();
+      if (!canSwapHold()) {
+        spawnPopup(HOLD_RECT.x + HOLD_RECT.w / 2, HOLD_RECT.y + HOLD_RECT.h + 12, `HOLD WAIT ${holdCooldown}`, '#fb7185');
+        playErrorTap();
+        haptic(8);
+        return;
+      }
+      if (!heldOrb) {
+        heldOrb = activeOrb;
+        activeOrb = nextQueue.shift();
+        nextQueue.push(rollSpawnOrb(dropsUsed + 3));
+      } else {
+        const tmp = activeOrb;
+        activeOrb = heldOrb;
+        heldOrb = tmp;
+      }
+      if (!activeRelics.has('swap_overclock')) {
+        holdCooldown = 3;
+      }
+      playThud();
+      haptic(10);
+      spawnBurst(HOLD_RECT.x + HOLD_RECT.w / 2, HOLD_RECT.y + HOLD_RECT.h / 2, '#a78bfa', 8, 2.8);
+    }
+
+    // --- Drop Execution ---
+    function dropIntoColumn(col) {
+      if (state !== 'PLAY' || !activeOrb) return;
+      unlockAudio();
+      if (col < 0 || col >= COLS) return;
+
+      const targetRow = lowestEmptyRow(col);
+      if (targetRow < 0) {
+        // Check if board is completely full
+        if (isBoardFull()) {
+          if (activeRelics.has('emergency_purge') && !emergencyUsed) {
+            triggerEmergencyPurge();
+            return;
+          }
+          finishRun('Board Full');
+          return;
+        }
+        colShake[col] = 1;
+        colWarning[col] = 'Column Full';
+        colWarningTimer[col] = 55;
+        playErrorTap();
+        haptic(12);
+        return;
+      }
+
+      // Snapshot non-empty columns for Column Purge relic
+      for (let c = 0; c < COLS; c++) {
+        hadNonEmptyCols[c] = lowestEmptyRow(c) < ROWS - 1;
+      }
+
+      const orb = activeOrb;
+      orb.drawX = cellCenter(col, 0).x;
+      orb.drawY = RAIL_Y + 46;
+      orb.hasPos = true;
+      orb.scaleX = 0.92;
+      orb.scaleY = 1.12;
+      grid[col][targetRow] = orb;
+
+      lastDropCol = col;
+      lastTouchedCell = { c: col, r: targetRow };
+      dropsUsed++;
+      if (holdCooldown > 0) holdCooldown--;
+
+      // Advance queue
+      activeOrb = nextQueue.shift();
+      nextQueue.push(rollSpawnOrb(dropsUsed + 3));
+
+      // Schedule Endless surge if telegraphed
+      if (mode === 'endless' && pendingSurge) {
+        executeSurgeTile();
+      }
+
+      // Squash & thud
+      orb.scaleX = 1.22;
+      orb.scaleY = 0.80;
+      playThud();
+      haptic(12);
+
+      // Start Cascade Resolution
+      state = 'RESOLVING';
+      chainStep = 0;
+      cascadeTimer = 110; // ms drop settle before first resolve
+      updateHUD();
+    }
+
+    function executeSurgeTile() {
+      pendingSurge = false;
+      const c = surgeCol >= 0 && lowestEmptyRow(surgeCol) >= 0 ? surgeCol : -1;
+      let targetCol = c;
+      if (targetCol < 0) {
+        const open = [];
+        for (let i = 0; i < COLS; i++) if (lowestEmptyRow(i) >= 0) open.push(i);
+        if (open.length) targetCol = open[Math.floor(rng() * open.length)];
+      }
+      if (targetCol >= 0) {
+        const r = lowestEmptyRow(targetCol);
+        if (r >= 0) {
+          const ice = makeOrb('ice', 0);
+          ice.drawX = cellCenter(targetCol, 0).x;
+          ice.drawY = GRID_Y - 24;
+          ice.hasPos = true;
+          grid[targetCol][r] = ice;
+          spawnPopup(cellCenter(targetCol, r).x, cellCenter(targetCol, r).y - 18, '❄ SURGE', '#93c5fd');
+        }
+      }
+      surgeCol = -1;
+    }
+
+    function triggerEmergencyPurge() {
+      emergencyUsed = true;
+      let cleared = 0;
+      for (let c = 0; c < COLS; c++) {
+        for (let r = 0; r < ROWS; r++) {
+          const cell = grid[c][r];
+          if (cell && cell.kind === 'orb' && cell.val <= 8) {
+            const p = cellCenter(c, r);
+            spawnBurst(p.x, p.y, paletteFor(cell.val).hi, 10, 4);
+            grid[c][r] = null;
+            cleared++;
+          }
+        }
+      }
+      applyGravity();
+      screenShake = 8;
+      playNoiseBurst();
+      haptic([20, 30, 30]);
+      spawnPopup(W / 2, H / 2, `🛡️ EMERGENCY PURGE (${cleared})`, '#34d399', true);
+      state = 'RESOLVING';
+      cascadeTimer = 140;
+    }
+
+    // --- Gravity & Cascade Resolution ---
+    function applyGravity() {
+      let moved = false;
+      for (let c = 0; c < COLS; c++) {
+        let writeR = ROWS - 1;
+        for (let r = ROWS - 1; r >= 0; r--) {
+          if (grid[c][r]) {
+            if (r !== writeR) {
+              grid[c][writeR] = grid[c][r];
+              grid[c][r] = null;
+              moved = true;
+            }
+            writeR--;
+          }
+        }
+      }
+      return moved;
+    }
+
+    function orthogonalNeighbors(c, r) {
+      const out = [];
+      if (c > 0) out.push({ c: c - 1, r });
+      if (c < COLS - 1) out.push({ c: c + 1, r });
+      if (r > 0) out.push({ c, r: r - 1 });
+      if (r < ROWS - 1) out.push({ c, r: r + 1 });
+      return out;
+    }
+
+    function shatterAdjacentIce(cellsToCheck) {
+      const shattered = new Set();
+      for (const { c, r } of cellsToCheck) {
+        for (const nb of orthogonalNeighbors(c, r)) {
+          const key = `${nb.c},${nb.r}`;
+          if (shattered.has(key)) continue;
+          const cell = grid[nb.c][nb.r];
+          if (cell && cell.kind === 'ice') {
+            shattered.add(key);
+            const pos = cellCenter(nb.c, nb.r);
+            spawnBurst(pos.x, pos.y, '#bae6fd', 10, 4.5);
+            spawnShockwave(pos.x, pos.y, '#7dd3fc', 64);
+            const rewardVal = rng() < 0.68 ? 16 : 32;
+            const newOrb = makeOrb('orb', rewardVal);
+            newOrb.drawX = pos.x;
+            newOrb.drawY = pos.y;
+            newOrb.hasPos = true;
+            newOrb.scale = 1.25;
+            grid[nb.c][nb.r] = newOrb;
+            peakOrb = Math.max(peakOrb, rewardVal);
+            score += rewardVal * 2;
+            spawnPopup(pos.x, pos.y - 12, `❄→${rewardVal}`, '#7dd3fc');
+            playNoiseBurst();
+          }
+        }
+      }
+    }
+
+    function detonateBombAt(bc, br) {
+      const center = cellCenter(bc, br);
+      grid[bc][br] = null;
+      let bonus = 150;
+      let clearedCount = 0;
+      for (let dc = -1; dc <= 1; dc++) {
+        for (let dr = -1; dr <= 1; dr++) {
+          const nc = bc + dc;
+          const nr = br + dr;
+          if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
+          const t = grid[nc][nr];
+          if (!t) continue;
+          const tp = cellCenter(nc, nr);
+          if (t.kind === 'orb' && t.val <= 8) {
+            bonus += t.val * 3;
+            clearedCount++;
+            spawnBurst(tp.x, tp.y, paletteFor(t.val).hi, 10, 4.8);
+            grid[nc][nr] = null;
+          } else if (t.kind === 'ice') {
+            const rewardVal = rng() < 0.65 ? 16 : 32;
+            const nOrb = makeOrb('orb', rewardVal);
+            nOrb.drawX = tp.x; nOrb.drawY = tp.y; nOrb.hasPos = true; nOrb.scale = 1.22;
+            grid[nc][nr] = nOrb;
+            peakOrb = Math.max(peakOrb, rewardVal);
+            bonus += 80;
+            spawnBurst(tp.x, tp.y, '#bae6fd', 10, 4.5);
+          }
+        }
+      }
+      chainStep = Math.max(1, chainStep + 1);
+      maxChain = Math.max(maxChain, chainStep);
+      score += bonus;
+      screenShake = 6;
+      spawnShockwave(center.x, center.y, '#fb7185', 135);
+      spawnBurst(center.x, center.y, '#fb7185', 18, 5.4);
+      spawnPopup(center.x, center.y - 14, `💥 +${bonus}`, '#fb7185', true);
+      playNoiseBurst();
+      haptic([18, 22, 24]);
+      applyGravity();
+      return true;
+    }
+
+    function applyGravityMagnet() {
+      if (!activeRelics.has('gravity_magnet')) return false;
+      let pulled = false;
+      for (let r = ROWS - 1; r >= 0; r--) {
+        for (let c = 0; c < COLS; c++) {
+          const orb = grid[c][r];
+          if (!orb || orb.kind !== 'orb' || orb.val < 64) continue;
+          // Look left & right for an identical 64+ orb separated by empty cells
+          for (const dir of [-1, 1]) {
+            const adj = c + dir;
+            if (adj < 0 || adj >= COLS || grid[adj][r]) continue;
+            for (let scan = adj + dir; scan >= 0 && scan < COLS; scan += dir) {
+              const other = grid[scan][r];
+              if (!other) continue;
+              if (other.kind === 'orb' && other.val === orb.val) {
+                grid[adj][r] = orb;
+                grid[c][r] = null;
+                lastTouchedCell = { c: adj, r };
+                pulled = true;
+              }
+              break;
+            }
+            if (pulled) break;
+          }
+          if (pulled) break;
+        }
+        if (pulled) break;
+      }
+      if (pulled) applyGravity();
+      return pulled;
+    }
+
+    function stepCascade() {
+      // 1. Check any Pulse Bomb on board -> detonate
+      for (let r = ROWS - 1; r >= 0; r--) {
+        for (let c = 0; c < COLS; c++) {
+          if (grid[c][r] && grid[c][r].kind === 'bomb') {
+            detonateBombAt(c, r);
+            checkColumnPurges();
+            updateHUD();
+            return true;
+          }
+        }
+      }
+
+      // 2. Check Wild Prism touching any standard orb -> upgrade highest touching neighbor
+      for (let r = ROWS - 1; r >= 0; r--) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = grid[c][r];
+          if (!cell || cell.kind !== 'prism') continue;
+          let bestNb = null;
+          for (const nb of orthogonalNeighbors(c, r)) {
+            const t = grid[nb.c][nb.r];
+            if (t && t.kind === 'orb') {
+              if (!bestNb || t.val > grid[bestNb.c][bestNb.r].val) {
+                bestNb = nb;
+              }
+            }
+          }
+          if (bestNb) {
+            const target = grid[bestNb.c][bestNb.r];
+            const newVal = target.val * 2;
+            target.val = newVal;
+            target.scale = 1.32;
+            target.flash = 1;
+            grid[c][r] = null;
+            chainStep++;
+            maxChain = Math.max(maxChain, chainStep);
+            const mult = 1 + (activeRelics.has('chain_reactor') ? 1.0 : 0.5) * (chainStep - 1);
+            const pts = Math.round(newVal * mult);
+            score += pts;
+            peakOrb = Math.max(peakOrb, newVal);
+            lastTouchedCell = { c: bestNb.c, r: bestNb.r };
+            const pos = cellCenter(bestNb.c, bestNb.r);
+            spawnBurst(pos.x, pos.y, '#f8fafc', 16, 5);
+            spawnShockwave(pos.x, pos.y, paletteFor(newVal).hi, 85);
+            spawnPopup(pos.x, pos.y - 12, `★ +${pts}${chainStep > 1 ? ` ×${chainStep}` : ''}`, '#fde047', true);
+            shatterAdjacentIce([{ c, r }, bestNb]);
+            applyGravity();
+            playMergeChord(chainStep, true);
+            haptic([14, 18, 18]);
+            checkColumnPurges();
+            updateHUD();
+            return true;
+          }
+        }
+      }
+
+      // 3. Find equal-value orthogonal merge candidate
+      // Prioritize lastTouchedCell first, then lowest row (bottom-up), left-to-right
+      const candidates = [];
+      if (lastTouchedCell && grid[lastTouchedCell.c] && grid[lastTouchedCell.c][lastTouchedCell.r]) {
+        candidates.push(lastTouchedCell);
+      }
+      for (let r = ROWS - 1; r >= 0; r--) {
+        for (let c = 0; c < COLS; c++) {
+          if (lastTouchedCell && lastTouchedCell.c === c && lastTouchedCell.r === r) continue;
+          candidates.push({ c, r });
+        }
+      }
+
+      for (const anchor of candidates) {
+        const startOrb = grid[anchor.c][anchor.r];
+        if (!startOrb || startOrb.kind !== 'orb') continue;
+        const val = startOrb.val;
+
+        // Collect direct orthogonal neighbors of same value (and BFS up to cluster)
+        const directMatches = orthogonalNeighbors(anchor.c, anchor.r).filter(nb => {
+          const t = grid[nb.c][nb.r];
+          return t && t.kind === 'orb' && t.val === val;
+        });
+        if (directMatches.length === 0) continue;
+
+        // Expand orthogonal equal-value component cleanly so L/T/cross chains merge together
+        const visited = new Set([`${anchor.c},${anchor.r}`]);
+        const cluster = [{ c: anchor.c, r: anchor.r }];
+        const q = [{ c: anchor.c, r: anchor.r }];
+        while (q.length > 0) {
+          const cur = q.shift();
+          for (const nb of orthogonalNeighbors(cur.c, cur.r)) {
+            const k = `${nb.c},${nb.r}`;
+            if (visited.has(k)) continue;
+            const t = grid[nb.c][nb.r];
+            if (t && t.kind === 'orb' && t.val === val) {
+              visited.add(k);
+              cluster.push(nb);
+              q.push(nb);
+            }
+          }
+        }
+
+        // Destination cell: lowest row in cluster (prefer anchor if tied at lowest row)
+        let dest = anchor;
+        for (const cell of cluster) {
+          if (cell.r > dest.r) dest = cell;
+        }
+
+        const isSuper = cluster.length >= 3;
+        const newVal = isSuper ? val * 4 : val * 2;
+
+        // Remove non-destination cells in cluster
+        for (const cell of cluster) {
+          if (cell.c === dest.c && cell.r === dest.r) continue;
+          const p = cellCenter(cell.c, cell.r);
+          spawnBurst(p.x, p.y, paletteFor(val).hi, 7, 3.6);
+          grid[cell.c][cell.r] = null;
+        }
+
+        const destOrb = grid[dest.c][dest.r];
+        destOrb.val = newVal;
+        destOrb.scale = isSuper ? 1.35 : 1.26;
+        destOrb.flash = 1;
+        lastTouchedCell = { c: dest.c, r: dest.r };
+
+        chainStep++;
+        maxChain = Math.max(maxChain, chainStep);
+        const stepBonus = activeRelics.has('chain_reactor') ? 1.0 : 0.5;
+        let mult = 1 + stepBonus * (chainStep - 1);
+        if (isSuper) {
+          mult *= activeRelics.has('t_mastery') ? 3.0 : 1.5;
+        }
+        const pts = Math.round(newVal * mult);
+        score += pts;
+        peakOrb = Math.max(peakOrb, newVal);
+
+        const dPos = cellCenter(dest.c, dest.r);
+        const pal = paletteFor(newVal);
+        spawnBurst(dPos.x, dPos.y, pal.hi, isSuper ? 16 : 12, isSuper ? 5.2 : 4.0);
+        if (isSuper || newVal >= 512) {
+          screenShake = 5;
+          spawnShockwave(dPos.x, dPos.y, pal.hi, 100);
+          spawnPopup(dPos.x, dPos.y - 16, `SUPER +${pts}${chainStep > 1 ? ` ×${chainStep}` : ''}`, '#fde047', true);
+          playMergeChord(chainStep, true);
+          haptic([15, 20, 25]);
+        } else {
+          spawnPopup(dPos.x, dPos.y - 12, `+${pts}${chainStep > 1 ? ` ×${chainStep}` : ''}`, pal.hi, chainStep >= 3);
+          playMergeChord(chainStep, false);
+          haptic(10);
+        }
+
+        shatterAdjacentIce(cluster);
+        applyGravity();
+        checkColumnPurges();
+        updateHUD();
+        return true;
+      }
+
+      // 4. Gravity Magnet Relic pull
+      if (applyGravityMagnet()) {
+        return true;
+      }
+
+      return false;
+    }
+
+    function checkColumnPurges() {
+      if (!activeRelics.has('column_purge')) return;
+      for (let c = 0; c < COLS; c++) {
+        const nowEmpty = lowestEmptyRow(c) === ROWS - 1;
+        if (hadNonEmptyCols[c] && nowEmpty) {
+          hadNonEmptyCols[c] = false;
+          const bonus = 500 * Math.max(1, chainStep);
+          score += bonus;
+          holdCooldown = 0;
+          const p = cellCenter(c, Math.floor(ROWS / 2));
+          spawnShockwave(p.x, p.y, '#34d399', 120);
+          spawnPopup(p.x, p.y, `⚡ PURGE +${bonus}`, '#34d399', true);
+          playNoiseBurst();
+        }
+      }
+    }
+
+    function afterCascadeSettled() {
+      // Check Relic Draft triggers
+      if (mode === 'daily') {
+        if (nextMilestoneIdx < DAILY_MILESTONES.length && dropsUsed >= DAILY_MILESTONES[nextMilestoneIdx]) {
+          nextMilestoneIdx++;
+          if (openRelicDraft(`Drop #${dropsUsed} Milestone`)) return;
+        }
+        if (dropsUsed >= DAILY_LIMIT) {
+          finishRun('Daily 60 Complete');
+          return;
+        }
+      } else {
+        // Endless Relic Draft
+        if (nextMilestoneIdx < ENDLESS_MILESTONES.length && score >= ENDLESS_MILESTONES[nextMilestoneIdx]) {
+          nextMilestoneIdx++;
+          if (openRelicDraft(`${ENDLESS_MILESTONES[nextMilestoneIdx - 1].toLocaleString()} Score Milestone`)) return;
+        }
+        // Endless telegraphed Surge every 12 drops after score 5,000
+        if (score >= 5000 && dropsUsed > 0 && dropsUsed % 12 === 0 && !pendingSurge) {
+          const open = [];
+          for (let c = 0; c < COLS; c++) if (lowestEmptyRow(c) >= 0) open.push(c);
+          if (open.length) {
+            pendingSurge = true;
+            surgeCol = open[Math.floor(rng() * open.length)];
+          }
+        }
+      }
+
+      // Check Emergency Purge or Game Over if board completely full
+      if (isBoardFull()) {
+        if (activeRelics.has('emergency_purge') && !emergencyUsed) {
+          triggerEmergencyPurge();
+          return;
+        }
+        finishRun('Board Full');
+        return;
+      }
+
+      state = 'PLAY';
+      updateHUD();
+    }
+
+    function openRelicDraft(badgeText) {
+      const pool = RELICS.filter(r => !activeRelics.has(r.id));
+      if (pool.length === 0) return false;
+      // Pick 3 deterministic (in daily) or random relics
+      const shuffled = [...pool];
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      const choices = shuffled.slice(0, Math.min(3, shuffled.length));
+
+      state = 'DRAFT';
+      relicBadge.textContent = `⚡ ${badgeText} · Choose 1 Relic`;
+      relicList.innerHTML = '';
+      for (const rel of choices) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'perk-opt';
+        btn.innerHTML = `<div class="perk-ico">${rel.ico}</div><div><div class="perk-name">${rel.name}</div><div class="perk-desc">${rel.desc}</div></div>`;
+        btn.onclick = () => {
+          unlockAudio();
+          activeRelics.add(rel.id);
+          if (rel.id === 'swap_overclock') holdCooldown = 0;
+          relicOverlay.classList.remove('show');
+          updateRelicsBar();
+          playMergeChord(4, true);
+          haptic(14);
+          if (mode === 'daily' && dropsUsed >= DAILY_LIMIT) {
+            finishRun('Daily 60 Complete');
+          } else {
+            state = 'PLAY';
+          }
+        };
+        relicList.appendChild(btn);
+      }
+      relicOverlay.classList.add('show');
+      return true;
+    }
+
+    function buildColumnEmojiSummary() {
+      const colPeakEmojis = [];
+      for (let c = 0; c < COLS; c++) {
+        let maxV = 2;
+        for (let r = 0; r < ROWS; r++) {
+          const cell = grid[c][r];
+          if (cell && cell.kind === 'orb' && cell.val > maxV) maxV = cell.val;
+        }
+        colPeakEmojis.push(paletteFor(maxV).emoji);
+      }
+      const badgeIcons = [];
+      if (peakOrb >= 512) badgeIcons.push('🔥');
+      if (peakOrb >= 1024) badgeIcons.push('⚡');
+      if (maxChain >= 4) badgeIcons.push('🔮');
+      if (score >= 18000) badgeIcons.push('⭐');
+      if (activeRelics.size >= 2) badgeIcons.push('💥');
+      while (badgeIcons.length < 5) badgeIcons.push('🟦');
+      return `${colPeakEmojis.join('')}\n${badgeIcons.slice(0, 5).join('')}`;
+    }
+
+    function finishRun(reason) {
+      state = 'OVER';
+      const today = utcDateStr();
+      const rk = rankForScore(score);
+
+      if (mode === 'daily') {
+        const prev = loadJSON(KEYS.dailyPrefix + today, null);
+        if (!prev || score > (prev.score || 0)) {
+          saveJSON(KEYS.dailyPrefix + today, {
+            score,
+            rank: rk.grade,
+            peakOrb,
+            maxChain,
+            dropsUsed,
+            finished: true,
+          });
+        }
+        // Update UTC daily streak
+        const st = loadJSON(KEYS.streak, { count: 0, lastDate: '' });
+        if (st.lastDate !== today) {
+          const yday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+          const nextCount = st.lastDate === yday ? (st.count || 0) + 1 : 1;
+          saveJSON(KEYS.streak, { count: nextCount, lastDate: today });
+        }
+        overBadge.textContent = reason;
+        overTitle.textContent = `🔮 Rank ${rk.grade}`;
+        overSub.textContent = `${rk.label} · ${dropsUsed}/${DAILY_LIMIT} drops`;
+      } else {
+        const hi = loadJSON(KEYS.hi, { score: 0, peakOrb: 2, maxChain: 1 });
+        const isRecord = score > (hi.score || 0);
+        if (isRecord || peakOrb > (hi.peakOrb || 2)) {
+          saveJSON(KEYS.hi, {
+            score: Math.max(score, hi.score || 0),
+            peakOrb: Math.max(peakOrb, hi.peakOrb || 2),
+            maxChain: Math.max(maxChain, hi.maxChain || 1),
+          });
+        }
+        overBadge.textContent = isRecord ? '🏆 New Endless High Score!' : reason;
+        overTitle.textContent = `🔮 ${rk.grade} · ${score.toLocaleString()}`;
+        overSub.textContent = `${dropsUsed} drops · Peak ${peakOrb} orb`;
+      }
+
+      overScore.textContent = score.toLocaleString();
+      overPeak.textContent = peakOrb;
+      overChain.textContent = `${maxChain}×`;
+
+      const headerLine = mode === 'daily'
+        ? `🔮 FLUX MERGE · ${today}`
+        : `🔮 FLUX MERGE · ENDLESS`;
+      const statLine = `Rank: ${rk.grade} | Score: ${score.toLocaleString()} | Peak: ${peakOrb} | Max Chain: ${maxChain}×`;
+      sharePreview.textContent = `${headerLine}\n${statLine}\n${buildColumnEmojiSummary()}\napps.takefox.com/fluxmerge`;
+
+      updateHUD();
+      overOverlay.classList.add('show');
+    }
+
+    // --- Merge Preview Helper ---
+    function getPreviewMergeTargets(col, orb) {
+      const row = lowestEmptyRow(col);
+      if (row < 0 || !orb) return { row: -1, targets: [] };
+      const targets = [];
+      if (orb.kind === 'orb') {
+        for (const nb of orthogonalNeighbors(col, row)) {
+          const t = grid[nb.c][nb.r];
+          if (t && t.kind === 'orb' && t.val === orb.val) targets.push(nb);
+        }
+      } else if (orb.kind === 'prism') {
+        for (const nb of orthogonalNeighbors(col, row)) {
+          const t = grid[nb.c][nb.r];
+          if (t && t.kind === 'orb') targets.push(nb);
+        }
+      } else if (orb.kind === 'bomb') {
+        for (let dc = -1; dc <= 1; dc++) {
+          for (let dr = -1; dr <= 1; dr++) {
+            const nc = col + dc;
+            const nr = row + dr;
+            if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
+            const t = grid[nc][nr];
+            if (t && ((t.kind === 'orb' && t.val <= 8) || t.kind === 'ice')) targets.push({ c: nc, r: nr });
+          }
+        }
+      }
+      return { row, targets };
+    }
+
+    // --- Update & Render Loop ---
+    let lastTime = performance.now();
+    function update(now) {
+      const dt = Math.min(48, now - lastTime);
+      lastTime = now;
+      animTime += dt * 0.001;
+
+      if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 0.03);
+
+      for (let c = 0; c < COLS; c++) {
+        if (colShake[c] > 0) colShake[c] = Math.max(0, colShake[c] - dt * 0.004);
+        if (colWarningTimer[c] > 0) colWarningTimer[c] = Math.max(0, colWarningTimer[c] - 1);
+      }
+
+      // Tween orb positions & scales
+      for (let c = 0; c < COLS; c++) {
+        for (let r = 0; r < ROWS; r++) {
+          const o = grid[c][r];
+          if (!o) continue;
+          const target = cellCenter(c, r);
+          if (!o.hasPos) {
+            o.drawX = target.x;
+            o.drawY = target.y;
+            o.hasPos = true;
+          } else {
+            o.drawX += (target.x - o.drawX) * 0.36;
+            o.drawY += (target.y - o.drawY) * 0.38;
+          }
+          o.scaleX += (1 - o.scaleX) * 0.22;
+          o.scaleY += (1 - o.scaleY) * 0.22;
+          o.scale += (1 - o.scale) * 0.22;
+          if (o.flash > 0) o.flash = Math.max(0, o.flash - dt * 0.005);
+        }
+      }
+
+      // Particles & popups
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.12;
+        p.life -= p.decay;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const s = shockwaves[i];
+        s.r += (s.maxR - s.r) * 0.18;
+        s.life -= 0.05;
+        if (s.life <= 0) shockwaves.splice(i, 1);
+      }
+      for (let i = popups.length - 1; i >= 0; i--) {
+        const pp = popups[i];
+        pp.y -= 0.7;
+        pp.life -= 0.022;
+        if (pp.life <= 0) popups.splice(i, 1);
+      }
+
+      // Cascade state machine
+      if (state === 'RESOLVING') {
+        cascadeTimer -= dt;
+        if (cascadeTimer <= 0) {
+          const merged = stepCascade();
+          if (merged) {
+            cascadeTimer = 125;
+          } else {
+            afterCascadeSettled();
+          }
+        }
+      }
+    }
+
+    function drawRoundedRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+    }
+
+    function drawOrbEntity(orb, cx, cy, radius, alpha = 1) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(cx, cy);
+      ctx.scale(orb.scaleX * orb.scale, orb.scaleY * orb.scale);
+
+      if (orb.kind === 'ice') {
+        const s = radius * 1.84;
+        drawRoundedRect(-s / 2, -s / 2, s, s, 14);
+        const grad = ctx.createLinearGradient(-s / 2, -s / 2, s / 2, s / 2);
+        grad.addColorStop(0, '#334155');
+        grad.addColorStop(1, '#1e293b');
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#7dd3fc';
+        ctx.stroke();
+
+        // Diagonal crack lines
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.34, -s * 0.32);
+        ctx.lineTo(-s * 0.04, -s * 0.02);
+        ctx.lineTo(-s * 0.16, s * 0.14);
+        ctx.lineTo(s * 0.28, s * 0.34);
+        ctx.strokeStyle = 'rgba(186,230,253,0.75)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = '#e0f2fe';
+        ctx.font = '800 20px -apple-system, Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('❄', 0, 1);
+        ctx.restore();
+        return;
+      }
+
+      if (orb.kind === 'prism') {
+        // Rotating rainbow-conic ring + 4-point star
+        ctx.shadowColor = 'rgba(255,255,255,.55)';
+        ctx.shadowBlur = 14;
+        const grad = ctx.createConicGradient ? ctx.createConicGradient(animTime * 2.5, 0, 0) : null;
+        if (grad) {
+          grad.addColorStop(0, '#38bdf8');
+          grad.addColorStop(0.25, '#34d399');
+          grad.addColorStop(0.5, '#fbbf24');
+          grad.addColorStop(0.75, '#f43f5e');
+          grad.addColorStop(1, '#38bdf8');
+          ctx.fillStyle = grad;
+        } else {
+          ctx.fillStyle = '#a78bfa';
+        }
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.72, 0, Math.PI * 2);
+        ctx.fillStyle = '#0f172a';
+        ctx.fill();
+
+        // 4-point star
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        const sr = radius * 0.52;
+        for (let i = 0; i < 8; i++) {
+          const ang = (Math.PI / 4) * i + animTime * 0.9;
+          const rr = i % 2 === 0 ? sr : sr * 0.34;
+          if (i === 0) ctx.moveTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
+          else ctx.lineTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        return;
+      }
+
+      if (orb.kind === 'bomb') {
+        const pulse = 1 + Math.sin(animTime * 8) * 0.05;
+        ctx.scale(pulse, pulse);
+        ctx.shadowColor = 'rgba(251,113,133,.6)';
+        ctx.shadowBlur = 14;
+        const grad = ctx.createRadialGradient(-radius * 0.3, -radius * 0.3, 2, 0, 0, radius);
+        grad.addColorStop(0, '#fda4af');
+        grad.addColorStop(0.45, '#f43f5e');
+        grad.addColorStop(1, '#881337');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // Rotating hazard arc
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.82, animTime * 3, animTime * 3 + Math.PI * 0.75);
+        ctx.stroke();
+
+        ctx.fillStyle = '#fff';
+        ctx.font = '800 18px -apple-system, Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('💥', 0, 1);
+        ctx.restore();
+        return;
+      }
+
+      // Standard numbered orb
+      const pal = paletteFor(orb.val);
+      ctx.shadowColor = pal.glow;
+      ctx.shadowBlur = orb.val >= 128 ? 16 : 9;
+      const grad = ctx.createRadialGradient(-radius * 0.32, -radius * 0.34, 2, 0, 0, radius);
+      grad.addColorStop(0, pal.hi);
+      grad.addColorStop(0.55, pal.bg);
+      grad.addColorStop(1, '#0f172a');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Crisp specular highlight
+      ctx.beginPath();
+      ctx.ellipse(-radius * 0.28, -radius * 0.36, radius * 0.34, radius * 0.18, -0.5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.34)';
+      ctx.fill();
+
+      // Rim
+      ctx.lineWidth = orb.val >= 256 ? 2.2 : 1.3;
+      ctx.strokeStyle = orb.flash > 0 ? '#ffffff' : 'rgba(255,255,255,0.28)';
+      ctx.stroke();
+
+      // Bold tabular value label
+      const label = String(orb.val);
+      const fontSize = label.length >= 4 ? 15 : label.length === 3 ? 18 : 21;
+      ctx.fillStyle = pal.txt;
+      ctx.font = `900 ${fontSize}px -apple-system, Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, 0, 1);
+
+      ctx.restore();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      ctx.save();
+      if (screenShake > 0) {
+        const sx = (Math.random() - 0.5) * screenShake * 1.4;
+        const sy = (Math.random() - 0.5) * screenShake * 1.4;
+        ctx.translate(sx, sy);
+      }
+
+      // --- Top Preview Rail (HOLD | ACTIVE | NEXT & AFTER) ---
+      // HOLD slot
+      drawRoundedRect(HOLD_RECT.x, HOLD_RECT.y, HOLD_RECT.w, HOLD_RECT.h, 14);
+      ctx.fillStyle = pointerInHold ? 'rgba(139,92,246,0.22)' : 'rgba(15,23,42,0.86)';
+      ctx.fill();
+      ctx.lineWidth = pointerInHold ? 2 : 1.2;
+      ctx.strokeStyle = pointerInHold ? '#a78bfa' : '#1e293b';
+      ctx.stroke();
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '800 10px -apple-system, Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('HOLD', HOLD_RECT.x + 10, HOLD_RECT.y + 8);
+      ctx.textAlign = 'right';
+      const holdStatus = activeRelics.has('swap_overclock') ? 'FREE' : (holdCooldown <= 0 ? 'READY' : `WAIT ${holdCooldown}`);
+      ctx.fillStyle = canSwapHold() ? '#34d399' : '#64748b';
+      ctx.fillText(holdStatus, HOLD_RECT.x + HOLD_RECT.w - 10, HOLD_RECT.y + 8);
+
+      if (heldOrb) {
+        drawOrbEntity(heldOrb, HOLD_RECT.x + HOLD_RECT.w / 2, HOLD_RECT.y + 48, 22);
+      } else {
+        ctx.beginPath();
+        ctx.setLineDash([4, 4]);
+        ctx.arc(HOLD_RECT.x + HOLD_RECT.w / 2, HOLD_RECT.y + 48, 20, 0, Math.PI * 2);
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // NEXT / AFTER queue box
+      const qx = 304;
+      const qw = 136;
+      drawRoundedRect(qx, RAIL_Y + 4, qw, RAIL_H - 8, 14);
+      ctx.fillStyle = 'rgba(15,23,42,0.86)';
+      ctx.fill();
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = '#1e293b';
+      ctx.stroke();
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '800 10px -apple-system, Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('NEXT', qx + 12, RAIL_Y + 12);
+      ctx.textAlign = 'right';
+      ctx.fillText('AFTER', qx + qw - 12, RAIL_Y + 12);
+      if (nextQueue[0]) drawOrbEntity(nextQueue[0], qx + 38, RAIL_Y + 52, 20);
+      if (nextQueue[1]) drawOrbEntity(nextQueue[1], qx + 98, RAIL_Y + 52, 16, 0.8);
+
+      // Active Orb floating over selected column (or center if resolving)
+      if (activeOrb && state === 'PLAY') {
+        const aimX = pointerInHold ? HOLD_RECT.x + HOLD_RECT.w / 2 : cellCenter(hoverCol, 0).x;
+        const aimY = RAIL_Y + 46;
+        drawOrbEntity(activeOrb, aimX, aimY, 27);
+      }
+
+      // --- 5 Vertical Column Lanes ---
+      for (let c = 0; c < COLS; c++) {
+        const shakeOffset = colShake[c] > 0 ? Math.sin(colShake[c] * 36) * 5 : 0;
+        const lx = cellX(c) + shakeOffset;
+        const colHeight = ROWS * CELL_H + (ROWS - 1) * GAP;
+        const isHover = state === 'PLAY' && !pointerInHold && hoverCol === c;
+
+        drawRoundedRect(lx, GRID_Y, CELL_W, colHeight, 14);
+        ctx.fillStyle = isHover ? '#16233b' : '#0b1324';
+        ctx.fill();
+        ctx.lineWidth = isHover ? 1.6 : 1;
+        ctx.strokeStyle = isHover ? 'rgba(56,189,248,0.45)' : '#162033';
+        ctx.stroke();
+
+        // Surge Warning telegraph
+        if (pendingSurge && surgeCol === c) {
+          ctx.fillStyle = '#93c5fd';
+          ctx.font = '800 10px -apple-system, Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText('⚠ ❄ SURGE', lx + CELL_W / 2, GRID_Y - 3);
+        }
+
+        // Column Full warning toast
+        if (colWarningTimer[c] > 0) {
+          ctx.fillStyle = '#fb7185';
+          ctx.font = '800 11px -apple-system, Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(colWarning[c], lx + CELL_W / 2, GRID_Y - 3);
+        }
+
+        // Subtle slot recesses
+        for (let r = 0; r < ROWS; r++) {
+          drawRoundedRect(lx + 4, cellY(r) + 3, CELL_W - 8, CELL_H - 6, 11);
+          ctx.fillStyle = 'rgba(2,6,23,0.45)';
+          ctx.fill();
+        }
+      }
+
+      // --- Ghost Landing Cell & Merge Arc Preview ---
+      if (state === 'PLAY' && activeOrb && !pointerInHold) {
+        const preview = getPreviewMergeTargets(hoverCol, activeOrb);
+        if (preview.row >= 0) {
+          const gx = cellX(hoverCol);
+          const gy = cellY(preview.row);
+          const gCenter = cellCenter(hoverCol, preview.row);
+          const hasMerge = preview.targets.length > 0;
+          const pulse = 0.55 + Math.sin(animTime * 7) * 0.25;
+
+          // Ghost cell highlight
+          drawRoundedRect(gx + 3, gy + 2, CELL_W - 6, CELL_H - 4, 12);
+          ctx.strokeStyle = hasMerge ? `rgba(251,191,36,${pulse + 0.2})` : 'rgba(56,189,248,0.45)';
+          ctx.lineWidth = hasMerge ? 2.4 : 1.5;
+          ctx.stroke();
+
+          // Ghost orb
+          drawOrbEntity(activeOrb, gCenter.x, gCenter.y, 26, 0.34);
+
+          // Glowing Merge Arcs to matching neighbors
+          for (const nb of preview.targets) {
+            const np = cellCenter(nb.c, nb.r);
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(gCenter.x, gCenter.y);
+            ctx.lineTo(np.x, np.y);
+            ctx.strokeStyle = preview.targets.length >= 2 ? '#fde047' : '#34d399';
+            ctx.lineWidth = 3.2;
+            ctx.shadowColor = preview.targets.length >= 2 ? '#fbbf24' : '#34d399';
+            ctx.shadowBlur = 10;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(np.x, np.y, 33, 0, Math.PI * 2);
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+
+      // --- Board Orbs ---
+      for (let c = 0; c < COLS; c++) {
+        for (let r = 0; r < ROWS; r++) {
+          const orb = grid[c][r];
+          if (!orb) continue;
+          const shakeOffset = colShake[c] > 0 ? Math.sin(colShake[c] * 36) * 5 : 0;
+          drawOrbEntity(orb, orb.drawX + shakeOffset, orb.drawY, 29);
+        }
+      }
+
+      // --- Shockwaves ---
+      for (const s of shockwaves) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, s.life * 0.7);
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // --- Particles ---
+      for (const p of particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // --- Floating Popups ---
+      for (const pp of popups) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pp.life);
+        ctx.font = `900 ${pp.big ? 16 : 13}px -apple-system, Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#020617';
+        ctx.fillText(pp.text, pp.x + 1, pp.y + 1);
+        ctx.fillStyle = pp.color;
+        ctx.fillText(pp.text, pp.x, pp.y);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    // --- Pointer & Touch Controls (One-Thumb Tap or Glide & Release) ---
+    function toCanvasPos(e) {
+      const rect = cv.getBoundingClientRect();
+      return {
+        x: ((e.clientX - rect.left) / rect.width) * W,
+        y: ((e.clientY - rect.top) / rect.height) * H,
+      };
+    }
+
+    function colFromX(x) {
+      const rel = x - PAD_X;
+      const step = CELL_W + GAP;
+      return Math.max(0, Math.min(COLS - 1, Math.floor(rel / step)));
+    }
+
+    function isHoldHit(pt) {
+      return pt.y < GRID_Y - 8 && pt.x <= HOLD_RECT.x + HOLD_RECT.w + 18;
+    }
+
+    cv.addEventListener('pointerdown', (e) => {
+      if (state !== 'PLAY') return;
+      e.preventDefault();
+      unlockAudio();
+      cv.setPointerCapture(e.pointerId);
+      pointerActive = true;
+      const pt = toCanvasPos(e);
+      if (isHoldHit(pt)) {
+        pointerInHold = true;
+      } else {
+        pointerInHold = false;
+        hoverCol = colFromX(pt.x);
+      }
+    });
+
+    cv.addEventListener('pointermove', (e) => {
+      const pt = toCanvasPos(e);
+      if (isHoldHit(pt)) {
+        pointerInHold = true;
+      } else {
+        pointerInHold = false;
+        const nc = colFromX(pt.x);
+        if (pointerActive && nc !== hoverCol) haptic(6);
+        hoverCol = nc;
+      }
+    });
+
+    cv.addEventListener('pointerup', (e) => {
+      if (!pointerActive || state !== 'PLAY') {
+        pointerActive = false;
+        pointerInHold = false;
+        return;
+      }
+      pointerActive = false;
+      const pt = toCanvasPos(e);
+      if (isHoldHit(pt)) {
+        pointerInHold = false;
+        swapHold();
+      } else {
+        pointerInHold = false;
+        hoverCol = colFromX(pt.x);
+        dropIntoColumn(hoverCol);
+      }
+    });
+
+    cv.addEventListener('pointercancel', () => {
+      pointerActive = false;
+      pointerInHold = false;
+    });
+
+    // --- Desktop Keyboard Controls ---
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyM') {
+        muted = !muted;
+        btnMute.textContent = muted ? '🔇' : '🔊';
+        return;
+      }
+      if (e.code === 'KeyR') {
+        startRun(mode);
+        return;
+      }
+      if (state !== 'PLAY') return;
+      if (e.key >= '1' && e.key <= '5') {
+        e.preventDefault();
+        hoverCol = Number(e.key) - 1;
+        dropIntoColumn(hoverCol);
+      } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+        e.preventDefault();
+        hoverCol = Math.max(0, hoverCol - 1);
+      } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+        e.preventDefault();
+        hoverCol = Math.min(COLS - 1, hoverCol + 1);
+      } else if (e.code === 'Space' || e.code === 'ArrowDown' || e.code === 'Enter') {
+        e.preventDefault();
+        dropIntoColumn(hoverCol);
+      } else if (e.code === 'KeyH' || e.key === 'Shift') {
+        e.preventDefault();
+        swapHold();
+      }
+    });
+
+    // --- Topbar & Modal Actions ---
+    btnDaily.onclick = () => startRun('daily');
+    btnEndless.onclick = () => startRun('endless');
+    btnRestart.onclick = () => startRun(mode);
+    btnPlayAgain.onclick = () => startRun(mode);
+    btnMute.onclick = () => {
+      unlockAudio();
+      muted = !muted;
+      btnMute.textContent = muted ? '🔇' : '🔊';
+    };
+    btnCopy.onclick = async () => {
+      const txt = sharePreview.textContent;
+      try {
+        await navigator.clipboard.writeText(txt);
+        btnCopy.textContent = '✅ Copied!';
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = txt;
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          btnCopy.textContent = '✅ Copied!';
+        } catch {
+          btnCopy.textContent = 'Copy Failed';
+        }
+        ta.remove();
+      }
+    };
+
+    // Boot
+    startRun('daily');
+    (function loop(now) {
+      update(now);
+      draw();
+      requestAnimationFrame(loop);
+    })(performance.now());
+  })();
+  </script>
+</body>
+</html>
